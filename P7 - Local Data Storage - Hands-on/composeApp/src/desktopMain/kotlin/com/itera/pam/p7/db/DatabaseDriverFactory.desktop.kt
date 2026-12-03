@@ -2,15 +2,16 @@ package com.itera.pam.p7.db
 
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import java.io.File
 
 actual class DatabaseDriverFactory {
     actual fun createDriver(): SqlDriver {
-        // Driver JDBC SQLite tidak otomatis membuat tabel — kita harus
-        // memanggil AppDatabase.Schema.create(driver) secara manual sekali
-        // sebelum digunakan (berbeda dari AndroidSqliteDriver/NativeSqliteDriver
-        // yang sudah menangani ini secara otomatis lewat parameter `schema`).
-        val driver: SqlDriver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
-        AppDatabase.Schema.create(driver)
+        // Tantangan: simpan di berkas, bukan IN_MEMORY, supaya data bertahan setelah aplikasi ditutup.
+        // Tabel hanya dibuat sekali, saat berkas database belum ada.
+        val berkas = File(System.getProperty("user.home"), "catatan-p7.db")
+        val sudahAda = berkas.exists()
+        val driver: SqlDriver = JdbcSqliteDriver("jdbc:sqlite:${berkas.absolutePath}")
+        if (!sudahAda) AppDatabase.Schema.create(driver)
         return driver
     }
 }
