@@ -44,9 +44,9 @@ fun ProfileCard(name: String, bio: String) {
             }
         }
     }
+}
 
-    @Composable
-    fun Handson1Screen() {
-        ProfileCard(name = "John Doe", bio = "Mobile Developer")
-    }
+@Composable
+fun Handson1Screen() {
+    ProfileCard(name = "John Doe", bio = "Mobile Developer")
 }
