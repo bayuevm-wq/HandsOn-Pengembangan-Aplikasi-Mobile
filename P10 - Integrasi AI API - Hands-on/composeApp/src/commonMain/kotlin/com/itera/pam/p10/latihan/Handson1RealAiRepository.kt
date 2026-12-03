@@ -23,6 +23,14 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import io.ktor.client.call.body
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.parameter
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
+import io.ktor.http.ContentType
+import io.ktor.http.contentType
+import kotlinx.coroutines.CancellationException
 
 // Hands-on 1: Panggil AI API Dasar (Gemini)
 // Tugas: lengkapi RealAiRepository.ask() supaya benar-benar memanggil
@@ -53,27 +61,29 @@ class RealAiRepository(
         install(ContentNegotiation) {
             json(Json { ignoreUnknownKeys = true })
         }
+        install(HttpTimeout) {
+            requestTimeoutMillis = 15_000   // model butuh waktu menyusun jawaban
+        }
+        expectSuccess = true                // 4xx/5xx menjadi exception → Result.failure
     }
 ) : AiRepository {
 
-    override suspend fun ask(prompt: String): Result<String> {
-        // TODO 1: Buat request body:
-        //   val requestBody = GeminiRequest(contents = listOf(GeminiContent(listOf(GeminiPart(prompt)))))
-        // TODO 2: Kirim POST ke "$GEMINI_BASE_URL/$GEMINI_MODEL:generateContent?key=$GEMINI_API_KEY"
-        //   val response = client.post(url) {
-        //       contentType(ContentType.Application.Json)
-        //       setBody(requestBody)
-        //   }
-        // TODO 3: Ambil body sebagai GeminiResponse:
-        //   val geminiResponse = response.body<GeminiResponse>()
-        // TODO 4: Ambil teks jawabannya:
-        //   val text = geminiResponse.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
-        //   Jika `text` null (mis. jawaban diblokir safety filter Gemini),
-        //   kembalikan Result.failure(Exception("Tidak ada jawaban dari Gemini (mungkin kena safety filter)"))
-        // TODO 5: Bungkus semuanya dalam try/catch, kembalikan Result.failure(e)
-        //   kalau terjadi exception (mis. HTTP error, network error)
-
-        return Result.failure(NotImplementedError("Lengkapi TODO 1-5 di RealAiRepository.ask()"))
+    override suspend fun ask(prompt: String): Result<String> = try {
+        if (GEMINI_API_KEY.isBlank()) error("GEMINI_API_KEY belum diisi di local.properties")
+        val requestBody = GeminiRequest(contents = listOf(GeminiContent(listOf(GeminiPart(prompt)))))
+        val geminiResponse: GeminiResponse =
+            client.post("$GEMINI_BASE_URL/$GEMINI_MODEL:generateContent") {
+                parameter("key", GEMINI_API_KEY)
+                contentType(ContentType.Application.Json)
+                setBody(requestBody)
+            }.body()
+        val text = geminiResponse.candidates?.firstOrNull()?.content?.parts?.firstOrNull()?.text
+            ?: error("Tidak ada jawaban dari Gemini (mungkin kena safety filter)")
+        Result.success(text)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
     }
 }
 
@@ -86,7 +96,7 @@ fun Handson1Screen() {
 
     Column(modifier = Modifier.padding(16.dp)) {
         Text("Hands-on 1: Panggil Gemini API")
-        Text("Butuh GEMINI_API_KEY asli di ApiConfig.kt — sebelum itu diisi, tombol ini akan gagal (itu wajar, lihat README bagian Troubleshooting).")
+        Text("Kunci dibaca dari local.properties lewat BuildConfig, tidak ditulis di kode.")
         OutlinedTextField(value = input, onValueChange = { input = it }, label = { Text("Pertanyaan") })
         Button(onClick = {
             scope.launch {
