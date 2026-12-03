@@ -21,6 +21,7 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import io.ktor.client.plugins.HttpTimeout
 
 // Hands-on 1: Ktor Client Dasar & GET Request
 // Endpoint: https://jsonplaceholder.typicode.com/users
@@ -38,6 +39,10 @@ val client: HttpClient = HttpClient {
     install(ContentNegotiation) {
         json(Json { ignoreUnknownKeys = true })
     }
+    install(HttpTimeout) {
+        requestTimeoutMillis = 10_000
+    }
+    expectSuccess = true
 }
 
 suspend fun fetchUsers(): List<RemoteUser> =
