@@ -7,14 +7,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavHostController
-import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
+import androidx.navigation.toRoute
+import kotlinx.serialization.Serializable
 
-// Hands-on 2: Passing Data via Arguments
+// Hands-on 2 (Tantangan): Passing Data dengan rute bertipe.
+// Rute string "detail/{itemId}" diganti data class, dan argumen dibaca dengan toRoute().
+// Salah tipe atau salah nama argumen sekarang ketahuan saat compile, bukan crash saat jalan.
+
+@Serializable
+private object RuteDaftarItem
+
+@Serializable
+private data class RuteDetailItem(val itemId: Int)
 
 private data class Item(val id: Int, val nama: String)
 
@@ -28,24 +35,24 @@ private val daftarItem = listOf(
 fun Handson2Screen() {
     val navController = rememberNavController()
 
-    NavHost(navController, startDestination = "home") {
-        composable("home") { HomeListScreen(navController) }
-        composable(
-            route = "detail/{itemId}",
-            arguments = listOf(navArgument("itemId") { type = NavType.IntType })
-        ) { backStackEntry ->
-            val itemId = backStackEntry.arguments?.getInt("itemId") ?: -1
-            DetailItemScreen(navController, itemId)
+    NavHost(navController, startDestination = RuteDaftarItem) {
+        composable<RuteDaftarItem> {
+            HomeListScreen(bukaDetail = { id -> navController.navigate(RuteDetailItem(id)) })
+        }
+        composable<RuteDetailItem> { entry ->
+            val rute: RuteDetailItem = entry.toRoute()
+            DetailItemScreen(itemId = rute.itemId, kembali = { navController.popBackStack() })
         }
     }
 }
 
+// Layar tidak menerima NavController, hanya lambda (event naik)
 @Composable
-private fun HomeListScreen(navController: NavHostController) {
+private fun HomeListScreen(bukaDetail: (Int) -> Unit) {
     Column(modifier = Modifier.padding(16.dp)) {
         Text("Daftar Item")
         daftarItem.forEach { item ->
-            Button(onClick = { navController.navigate("detail/${item.id}") }) {
+            Button(onClick = { bukaDetail(item.id) }) {
                 Text(item.nama)
             }
         }
@@ -53,13 +60,13 @@ private fun HomeListScreen(navController: NavHostController) {
 }
 
 @Composable
-private fun DetailItemScreen(navController: NavHostController, itemId: Int) {
+private fun DetailItemScreen(itemId: Int, kembali: () -> Unit) {
     val item = daftarItem.find { it.id == itemId }
     Column(modifier = Modifier.padding(16.dp)) {
         Text("Detail Item")
         Text("ID: $itemId")
         Text("Nama: ${item?.nama ?: "(tidak ditemukan)"}")
-        Button(onClick = { navController.popBackStack() }) {
+        Button(onClick = kembali) {
             Text("< Kembali")
         }
     }
